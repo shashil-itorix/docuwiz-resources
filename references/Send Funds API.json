@@ -16,6 +16,72 @@
     }
   },
   "paths": {
+    "/oauth2/token": {
+      "post": {
+        "operationId": "generateOAuthToken",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Generate OAuth2 Access Token",
+        "description": "This endpoint generates an OAuth2 access token using the Client Credentials grant type. Authorized applications must provide a valid client_id and client_secret issued by the API platform. Once authenticated, the system returns a bearer token which must be included in the Authorization header of subsequent API requests when invoking secure banking operations such as fund transfers, disbursements, and payment processing.\n\nThis authentication mechanism ensures that only trusted systems and applications can interact with the financial APIs while maintaining high security standards. The generated token has a limited validity period and should be refreshed when it expires.",
+        "requestBody": {
+          "required": true,
+          "description": "OAuth2 client credential authentication request payload used to generate an access token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Access token generated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthTokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid client authentication",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationValidationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error during authentication",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorResponse"
+                },
+                "example": {
+                  "error": "internal_server_error",
+                  "error_code": "AUTH_500",
+                  "message": "An unexpected error occurred while processing the authentication request.",
+                  "details": "The authentication service encountered an internal exception while generating the OAuth token.",
+                  "timestamp": "2026-03-16T11:15:30Z",
+                  "request_id": "req_8f3c2a1b9d4e",
+                  "path": "/oauth2/token",
+                  "status": 500,
+                  "service": "authentication-service",
+                  "support_contact": "api-support@bankingplatform.com"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/disbursements/local-transfer": {
       "post": {
         "operationId": "sendFundsLocalTransfer",
@@ -454,6 +520,50 @@
   },
   "components": {
     "schemas": {
+      "OAuthTokenRequest": {
+        "type": "object",
+        "description": "Request payload used to obtain an OAuth2 access token using the client credentials grant type. Applications must provide valid credentials issued during API onboarding.",
+        "required": [
+          "client_id",
+          "client_secret",
+          "grant_type"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "example": "xd2pOqNv8f5sqE95xPCjGTv285kDOVJ4",
+            "description": "Unique identifier assigned to the client application during API registration. This ID is used to identify the requesting application."
+          },
+          "client_secret": {
+            "type": "string",
+            "example": "N5xmTLu0g0sQzw0UJ8U6KkY00p3mmFTB",
+            "description": "Secret key associated with the client_id. This credential is used together with the client_id to authenticate the requesting application."
+          },
+          "grant_type": {
+            "type": "string",
+            "example": "client_credentials",
+            "description": "OAuth2 grant type used for machine-to-machine authentication. For server-side integrations the value must be client_credentials."
+          }
+        }
+      },
+      "OAuthTokenResponse": {
+        "type": "object",
+        "properties": {
+          "expires_in": {
+            "type": "integer",
+            "description": "Token expiration time in seconds."
+          },
+          "token_type": {
+            "type": "string",
+            "example": "Bearer",
+            "description": "Type of token issued by the authentication server."
+          },
+          "access_token": {
+            "type": "string",
+            "description": "Generated OAuth2 bearer token used for authenticated API calls."
+          }
+        }
+      },
       "SendFundsLocalTransferValidationError": {
         "type": "object",
         "properties": {
@@ -699,6 +809,11 @@
         ],
         "description": "Payload used to issue a bank check for disbursement to a beneficiary.",
         "properties": {
+          "checkNumber": {
+            "type": "string",
+            "description": "Unique check number assigned to the issued bank check.",
+            "example": "000889122"
+          },
           "transactionReference": {
             "type": "string",
             "description": "Unique reference identifier assigned by the client system to track the check issuance request.",
@@ -728,11 +843,6 @@
             "type": "string",
             "description": "Address of the beneficiary to whom the check is issued.",
             "example": "123 Business Street, New York"
-          },
-          "checkNumber": {
-            "type": "string",
-            "description": "Unique check number assigned to the issued bank check.",
-            "example": "000889122"
           },
           "amount": {
             "type": "number",
@@ -788,6 +898,11 @@
         ],
         "description": "Payload used to initiate an international cross-border transfer through the SWIFT banking network.",
         "properties": {
+          "swiftCode": {
+            "type": "string",
+            "description": "SWIFT/BIC code identifying the beneficiary's bank in the international banking network.",
+            "example": "BOFAUS3N"
+          },
           "transactionReference": {
             "type": "string",
             "description": "Unique reference identifier used by the client system to track the international transfer.",
@@ -833,11 +948,6 @@
             "type": "string",
             "description": "Name of the beneficiary's bank receiving the international transfer.",
             "example": "Bank of America"
-          },
-          "swiftCode": {
-            "type": "string",
-            "description": "SWIFT/BIC code identifying the beneficiary's bank in the international banking network.",
-            "example": "BOFAUS3N"
           },
           "destinationCountry": {
             "type": "string",
@@ -891,6 +1001,11 @@
         ],
         "description": "Payload used to perform a payment by scanning or entering a QR code associated with a merchant.",
         "properties": {
+          "qrCode": {
+            "type": "string",
+            "description": "Encoded QR payment string containing merchant and transaction information.",
+            "example": "00020101021229370016A000000677010111011300660000123456"
+          },
           "transactionReference": {
             "type": "string",
             "description": "Unique reference identifier for the QR payment transaction.",
@@ -910,11 +1025,6 @@
             "type": "string",
             "description": "Currency associated with the sender account.",
             "example": "USD"
-          },
-          "qrCode": {
-            "type": "string",
-            "description": "Encoded QR payment string containing merchant and transaction information.",
-            "example": "00020101021229370016A000000677010111011300660000123456"
           },
           "merchantId": {
             "type": "string",
@@ -978,6 +1088,11 @@
         ],
         "description": "Payload used to initiate a cash pickup disbursement allowing the recipient to collect funds from a bank branch.",
         "properties": {
+          "recipientIdNumber": {
+            "type": "string",
+            "description": "Identification number used to verify the recipient at the pickup location.",
+            "example": "A12345678"
+          },
           "transactionReference": {
             "type": "string",
             "description": "Unique identifier assigned to the cash pickup transaction.",
@@ -1017,11 +1132,6 @@
             "type": "string",
             "description": "Type of identification document required for verification.",
             "example": "PASSPORT"
-          },
-          "recipientIdNumber": {
-            "type": "string",
-            "description": "Identification number used to verify the recipient at the pickup location.",
-            "example": "A12345678"
           },
           "pickupBranch": {
             "type": "string",
@@ -1067,6 +1177,11 @@
           "currency"
         ],
         "properties": {
+          "destinationAccount": {
+            "type": "string",
+            "example": "5555100223",
+            "description": "Account number of the beneficiary receiving the funds."
+          },
           "transactionReference": {
             "type": "string",
             "example": "REF-20260313-001",
@@ -1107,11 +1222,6 @@
             "type": "string",
             "example": "BANK001",
             "description": "Bank identifier code representing the sender's bank."
-          },
-          "destinationAccount": {
-            "type": "string",
-            "example": "5555100223",
-            "description": "Account number of the beneficiary receiving the funds."
           },
           "destinationAccountName": {
             "type": "string",
@@ -1285,6 +1395,22 @@
           "timestamp": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AuthenticationValidationError": {
+        "type": "object",
+        "description": "Returned when the authentication request payload is invalid or missing required parameters required to generate an OAuth2 access token.",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "invalid_client",
+            "description": "Machine readable error code indicating the type of validation failure."
+          },
+          "error_description": {
+            "type": "string",
+            "example": "Invalid client authentication",
+            "description": "Human readable message explaining the validation failure."
           }
         }
       },
@@ -1624,8 +1750,8 @@
   "servers": [
     {
       "x-schema": "https://",
-      "url": "https://banking.apiwiz.io/v1",
-      "x-name": "https://banking.apiwiz.io/v1",
+      "url": "https://test1-kong-apiproxy.apiwiz.io/v1",
+      "x-name": "https://test1-kong-apiproxy.apiwiz.io/v1",
       "x-basePath": "/v1",
       "description": "Development Server",
       "variables": {},
@@ -1635,8 +1761,8 @@
     },
     {
       "x-schema": "https://",
-      "url": "https://uat.api.banking-platform.com/v1",
-      "x-name": "https://uat.api.banking-platform.com/v1",
+      "url": "https://uat-banking.apiwiz.io/v1",
+      "x-name": "https://uat-banking.apiwiz.io/v1",
       "x-basePath": "/v1",
       "description": "UAT Server",
       "variables": {},
@@ -1646,8 +1772,8 @@
     },
     {
       "x-schema": "https://",
-      "url": "https://api.banking-platform.com/v1",
-      "x-name": "https://api.banking-platform.com/v1",
+      "url": "https://banking.apiwiz.io/v1",
+      "x-name": "https://banking.apiwiz.io/v1",
       "x-basePath": "/v1",
       "description": "Production Server",
       "variables": {},
